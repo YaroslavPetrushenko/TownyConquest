@@ -1,0 +1,27 @@
+name: TownyConquest
+main: ru.townyconquest.TownyConquest
+version: ${project.version}
+api-version: '1.20'
+author: server
+description: Войны за территории для Towny - захват чанков, марионетки, аннексия.
+depend: [Towny]
+softdepend: [dynmap]
+
+commands:
+  war:
+    description: Команды войны
+    aliases: [conquest, cq]
+  waradmin:
+    description: Админ-команды войны
+    aliases: [wa]
+
+permissions:
+  townyconquest.admin:
+    description: Доступ ко всем админ-командам
+    default: op
+  townyconquest.declare:
+    description: Объявление войны (кроме этого нужен ранг, см. config.yml)
+    default: true
+  townyconquest.player:
+    description: Базовые команды /war (status, list, decide...)
+    default: true

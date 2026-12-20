@@ -1,0 +1,219 @@
+# Тексты. Цвета: &a &c и т.д. Плейсхолдеры в {фигурных скобках}. \n - перенос строки.
+prefix: '&8[&cВойна&8] &7'
+
+# ---- Ошибки ----
+err:
+  player-only: 'Команда только для игроков.'
+  no-permission: '&cУ вас нет прав.'
+  no-town: '&cВы не состоите в городе.'
+  not-leader: '&cЭто могут делать только мэр, король и выбранные ранги.'
+  unknown-town: '&cГород &f{town}&c не найден.'
+  same-town: '&cНельзя объявить войну своему городу.'
+  same-nation: '&cНельзя воевать с городом из своей нации.'
+  neutral: '&cГород &f{town}&c нейтрален.'
+  ruined: '&cГород в руинах.'
+  world-disabled: '&cВ этом мире войны отключены.'
+  different-world: '&cГорода находятся в разных мирах.'
+  too-far: '&cГород слишком далеко (максимум {max} блоков, сейчас {dist}).'
+  attacker-in-war: '&cВаш город уже участвует в войне.'
+  defender-in-war: '&cГород &f{town}&c уже участвует в войне.'
+  pending-decision: '&cПо одной из сторон ещё не принято решение по итогам прошлой войны.'
+  immune: '&cГород &f{town}&c под защитой ещё {time}.'
+  cooldown: '&cВаш город сможет объявить новую войну через {time}.'
+  new-town: '&cГород &f{town}&c слишком молод для войны (ещё {time}).'
+  online-attackers: '&cНужно минимум {min} онлайн-жителей вашей стороны (сейчас {now}).'
+  online-defenders: '&cУ города &f{town}&c онлайн меньше {min} жителей (сейчас {now}).'
+  few-chunks: '&cУ города слишком мало чанков (нужно {min}).'
+  no-money: '&cВ казне города недостаточно денег: нужно {cost}.'
+  overlord: '&cВы не можете атаковать свою марионетку.'
+  not-in-war: '&cВаш город не участвует в войне.'
+  not-attacker: '&cТолько атакующая сторона может это сделать.'
+  not-defender: '&cТолько защищающаяся сторона может это сделать.'
+  no-decision: '&cУ вас нет ожидающих решений. Выбор делает старший по званию игрок победившей стороны, который сейчас в сети.'
+  bad-action: '&cВарианты: puppet, annex.'
+  not-puppet: '&cГород &f{town}&c не является марионеткой.'
+  not-your-puppet: '&cЭто не ваша марионетка.'
+  claim-blocked: '&cВо время войны нельзя менять территорию города.'
+  delete-blocked: '&cВо время войны нельзя удалить город.'
+  usage: '&cИспользование: {usage}'
+  unknown-sub: '&cНеизвестная подкоманда. /war help'
+  internal: '&cВнутренняя ошибка: {error}'
+
+# ---- Объявление ----
+declare:
+  confirm: '&eВы собираетесь объявить войну городу &f{town}&e. Подготовка: {prep}, длительность боя: {duration}.\n&eПодтвердите: &f/war declare {town} confirm'
+  broadcast: '&c⚔ Город &f{attacker}&c объявил войну городу &f{defender}&c! Начало боевых действий через {prep}.'
+  target-warning: '&c⚔ Вашему городу объявлена война городом &f{attacker}&c! Готовьте оборону. Бой начнётся через {prep}.'
+
+# ---- Фазы ----
+war:
+  started: '&c⚔ Война &f{attacker} &cпротив &f{defender}&c началась! Конец через {duration}.'
+  started-hint: '&7На чужой территории нельзя ломать блоки (только ставить и использовать), на своей можно, взрывы разрешены. Обе стороны могут захватывать чанки врага: стойте в них в большинстве. Центр - чанк со спавном города (/t spawn).'
+  ended-time: '&6Война &f{attacker} &6и &f{defender}&6 окончена по времени.'
+  ended-all: '&cВсе чанки города &f{loser}&c захвачены! Война окончена, победил &f{winner}&c.'
+  ended-home: '&cЦентр города &f{loser}&c не удалось отбить за {grace}! Город проиграл войну, победил &f{winner}&c.'
+  ended-surrender: '&6Город &f{defender}&6 сдался городу &f{attacker}&6.'
+  ended-abandon: '&6Город &f{attacker}&6 прекратил войну против &f{defender}&6.'
+  ended-cancel: '&7Война &f{attacker} &7- &f{defender}&7 отменена администратором.'
+  ended-gone: '&7Война &f{attacker} &7- &f{defender}&7 прекращена: один из городов перестал существовать.'
+  nothing: '&7Нападающие не захватили чанков. Территории не изменились.'
+  chunks-gained: '&aГород &f{attacker}&a получил {count} захваченных чанк(ов) города &f{defender}&a.'
+  chunks-none: '&7Захваченные чанки остаются за защитником.'
+
+# ---- Захват ----
+capture:
+  chunk-captured: '&c⚔ Чанк [{x}, {z}] города &f{defender}&c захвачен силами &f{attacker}&c! ({held}/{total})'
+  home-captured: '&4⚔ ЦЕНТР города &f{defender}&4 захвачен силами &f{attacker}&4! У города есть {grace}, чтобы отбить его, иначе война проиграна.'
+  chunk-retaken: '&a✔ Чанк [{x}, {z}] города &f{defender}&a отбит защитниками! ({held}/{total})'
+  home-retaken: '&a✔ Центр города &f{defender}&a отбит!'
+
+# ---- Выбор победителя ----
+decision:
+  broadcast: '&c⚔ Город &f{attacker}&c захватил центр города &f{defender}&c! Победитель решает судьбу города.'
+  prompt: '&6Вы захватили центр города &f{defender}&6. Выберите судьбу города (осталось {time}):\n&7- &eМарионетка&7: город сохранится и будет платить вам {percent}% казны.\n&7- &eАннексия&7: вы заберёте территории{annex-extra}.'
+  btn-puppet: '&a[Марионетка]'
+  btn-annex: '&c[Аннексия]'
+  btn-hover-puppet: 'Город останется, будет платить {percent}% казны'
+  btn-hover-annex: 'Забрать территории города'
+  annex-all: ' (все чанки города переходят вам, город распадается)'
+  annex-captured: ' (захваченные чанки и центр)'
+  reminder: '&6Напоминание: решите судьбу города &f{defender}&6 - /war decide puppet|annex (осталось {time})'
+  timeout: '&7Время на выбор вышло, применено действие по умолчанию: &f{action}&7.'
+  waiting: '&7Победитель ({decider}) решает судьбу города &f{defender}&7.'
+  puppet: '&d⚔ Город &f{defender}&d стал марионеткой города &f{attacker}&d и будет платить {percent}% казны.'
+  puppet-chunks: '&7Захваченные чанки переданы городу {attacker}: {count}.'
+  annex-done: '&c⚔ Город &f{attacker}&c аннексировал территории города &f{defender}&c ({count} чанк.).'
+  annex-deleted: '&7Город &f{defender}&7 прекратил существование.'
+  none: '&7Город &f{attacker}&7 забрал только захваченные чанки ({count}).'
+
+# ---- Марионетки ----
+puppet:
+  payment: '&dМарионетка &f{vassal}&d выплатила &f{amount}&d хозяину &f{overlord}&d.'
+  payment-received: '&dГород &f{vassal}&d выплатил вам &f{amount}&d.'
+  released: '&aГород &f{vassal}&a больше не марионетка города &f{overlord}&a.'
+  nation-joined: '&dГород &f{vassal}&d вошёл в нацию хозяина: &f{nation}&d.'
+  nation-left: '&dГород &f{vassal}&d вышел из нации &f{nation}&d: у хозяина нации нет.'
+  expired: '&7Срок зависимости города &f{vassal}&7 от &f{overlord}&7 истёк.'
+  info: '&7Марионетка: &f{vassal} &7-> хозяин &f{overlord}&7, {time}'
+  info-forever: 'бессрочно'
+  info-left: 'осталось {time}'
+
+# ---- Защита ----
+protect:
+  no-break: '&cВо время войны нападающие не могут ломать блоки на чужой территории (ставить и использовать можно).'
+  no-place: '&cЭтот блок нельзя ставить на территории врага.'
+  no-use: '&cЭто нельзя использовать на территории врага.'
+
+# ---- Босс-бар ----
+bossbar:
+  capturing: '&c⚔ Захват чанка [{x}, {z}]{home}: &f{percent}% &7(атака {attackers} / защита {defenders})'
+  capturing-held: '&a✔ Отбивание чанка [{x}, {z}]{home}: &f{percent}% &7(атака {attackers} / защита {defenders})'
+  contested: '&e⚔ Чанк [{x}, {z}]{home} оспаривается &7(атака {attackers} / защита {defenders}) - {percent}%'
+  no-path: '&6⚔ Чанк [{x}, {z}]{home} пока недоступен: сначала захватите путь к нему'
+  idle: '&7Чанк [{x}, {z}]{home} города {defender} &7(атака {attackers} / защита {defenders})'
+  idle-held: '&cЧанк [{x}, {z}]{home} захвачен &7(атака {attackers} / защита {defenders})'
+  home-tag: ' &4[ЦЕНТР]'
+  timer: '&c⚔ {attacker} vs {defender} &7| осталось {time} &7| захвачено {held}/{total}'
+  home-countdown: '&4⚔ {attacker} vs {defender} &c| ЦЕНТР ЗАХВАЧЕН! До поражения: {time}'
+  prep: '&e⚔ {attacker} vs {defender} &7| бой начнётся через {time}'
+
+# ---- Команды ----
+cmd:
+  status-header: '&6===== Война {attacker} vs {defender} ====='
+  status-phase-prep: '&7Фаза: &eподготовка &7(бой через {time})'
+  status-phase-active: '&7Фаза: &cбой &7(осталось {time})'
+  status-chunks: '&7Захвачено у &f{defender}&7: &f{d_held}&7/&f{d_total}&7, у &f{attacker}&7: &f{a_held}&7/&f{a_total}'
+  status-homes: '&7Центр &f{defender}&7: {d_home} &7| Центр &f{attacker}&7: {a_home}'
+  status-home-held: '&cзахвачен (идёт таймер)'
+  status-home-safe: '&aудерживается'
+  status-none: '&7Ваш город не участвует в войне.'
+  status-immunity: '&7Иммунитет от войн: &f{time}'
+  status-cooldown: '&7Кулдаун объявления: &f{time}'
+  status-puppet: '&dВаш город - марионетка города &f{overlord}&d.'
+  status-overlord: '&dМарионетки вашего города: &f{list}'
+  list-header: '&6===== Активные войны ====='
+  list-entry: '&7- &f{attacker} &7vs &f{defender} &7({phase}, {held}/{total})'
+  list-empty: '&7Войн нет.'
+  surrendered: '&6Вы сдались.'
+  abandoned: '&6Вы прекратили войну.'
+  decided: '&aРешение принято.'
+  released: '&aМарионетка освобождена.'
+  reloaded: '&aКонфиг и сообщения перезагружены.'
+  ok: '&aГотово.'
+  discord-sent: '&aТестовое сообщение отправлено в Discord.'
+  discord-off: '&cDiscord выключен или не указан webhook-url (config.yml, раздел discord).'
+  help: |-
+    &6/war declare <город> &7- объявить войну
+    &6/war status [город] &7- состояние войны
+    &6/war list &7- активные войны
+    &6/war surrender &7- сдаться (защитник)
+    &6/war abandon &7- прекратить войну (атакующий; захваченные чанки отходят захватившим)
+    &6/war decide <puppet|annex> [город] &7- решить судьбу захваченного города
+    &6/war release <город> &7- освободить марионетку
+  admin-help: |-
+    &6/waradmin reload
+    &6/waradmin list
+    &6/waradmin start <атакующий> <защитник> [now]
+    &6/waradmin end <город> [cancel|finish]
+    &6/waradmin skipprep <город>
+    &6/waradmin immunity <город> <часы|clear>
+    &6/waradmin cooldown <город> <часы|clear>
+    &6/waradmin discord &7- тест вебхука
+    &6/waradmin puppet set <марионетка> <хозяин> | remove <марионетка>
+    &6/waradmin decisions
+    &6/waradmin decide <атакующий_город> <puppet|annex>
+
+# ---- Discord: сообщение при объявлении войны (без цветовых кодов; в {start}/{end} подставляется время для Discord) ----
+discord:
+  title: '⚔ Объявлена война: {attacker} против {defender}'
+  rules: 'Нападающий: **{attacker}**. Защитник: **{defender}**.\nНа чужой территории можно только ставить и использовать блоки, ломать могут лишь хозяева. Взрывы разрешены. Обе стороны захватывают чанки друг друга. Побеждает тот, кто удержит центр врага ({grace}).'
+  attacker: 'Нападающий: {attacker}'
+  defender: 'Защитник: {defender}'
+  side: 'Нация: {nation}\nМэр: {mayor}\nЖителей: {residents} (онлайн {online})\nЧанков: {chunks}'
+  times-title: 'Время'
+  times: 'Подготовка: {prep}\nБой начнётся: <t:{start}:R> (<t:{start}:t>)\nДлительность боя: {duration}\nКонец войны: <t:{end}:f>'
+  test: 'Тестовое сообщение TownyConquest: вебхук работает.'
+  # Конец войны
+  end-title: '🏁 Война окончена: победил {winner}'
+  end-title-draw: '🏁 Война окончена: ничья'
+  end-winner: 'Победитель'
+  draw: 'никто (взято поровну)'
+  end-type: 'Тип победы'
+  type-home: 'Центр города {loser} захвачен и не отбит за {grace}'
+  type-all: 'Захвачены все чанки города {loser}'
+  type-surrender: 'Город {defender} сдался'
+  type-abandon: 'Город {attacker} прекратил войну'
+  type-expired-home: 'Время вышло, центр города {loser} был захвачен'
+  type-expired: 'Время вышло, центры не захвачены (по числу взятых чанков)'
+  end-chunks: 'Захвачено чанков'
+  end-chunks-text: '{attacker} взял у {defender}: {a_taken} из {d_total}\n{defender} взял у {attacker}: {d_taken} из {a_total}'
+  end-fate: 'Что дальше'
+  fate-pending: 'Победитель ({winner}) выбирает судьбу города **{loser}**: сделать его **марионеткой** (платит процент казны) или **забрать территории** (город распадётся, все чанки достанутся победителю).'
+  fate-chunks: 'Захваченные чанки переходят захватившим городам. Города остаются.'
+  fate-nothing: 'Территории не изменились.'
+  # Итог выбора победителя
+  fate-puppet-title: '🏴 {loser} теперь марионетка города {winner}'
+  fate-puppet-text: 'Город **{loser}** сохранился, но теперь платит **{winner}** {percent}% казны.'
+  fate-annex-title: '💥 Город {loser} распался'
+  fate-annex-text: 'Город **{loser}** прекратил существование. Территории ({count} чанк.) переходят городу **{winner}**.'
+  fate-annex-partial-title: '💥 {winner} забрал территории города {loser}'
+  fate-annex-partial-text: 'Город **{winner}** забрал {count} чанк. города **{loser}**, включая центр.'
+  fate-none-title: '{winner} забрал только захваченные чанки'
+  fate-none-text: 'Город **{winner}** получил {count} чанк. города **{loser}**. Сам город сохранён.'
+
+# ---- Dynmap: подписи на карте (HTML допустим, цветовые коды не используются) ----
+dynmap:
+  layer: 'Войны'
+  chunk-label: '<b>{attacker} vs {defender}</b><br>Чанк города {owner}<br>{status}'
+  status-held: 'Захвачен силами {captor}'
+  status-progress: 'Идёт захват: {percent}%'
+  status-safe: 'Удерживается'
+  home-label: '<b>Центр города {owner}</b><br>Война {attacker} vs {defender}<br>{status}'
+  home-countdown: 'Захвачен! До поражения: {time}'
+
+# ---- Время ----
+time:
+  d: 'д'
+  h: 'ч'
+  m: 'м'
+  s: 'с'
