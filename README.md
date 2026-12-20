@@ -26,3 +26,7 @@
 Списки блоков в конфиге принимают `create:*`, `minecraft:tnt`, `*_door`, `'#minecraft:doors'`, `'@containers'` и т.п.
 (`protection.invaders.*-blacklist`, `break-whitelist`, `protection.explosions.immune-blocks`).
 Блоки, ломаемые механизмами Create от имени фейк-игрока, проходят через те же события Towny, что и обычные.
+
+## Лицензия
+
+MIT — см. [LICENSE](LICENSE).
