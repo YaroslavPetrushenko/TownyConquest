@@ -29,4 +29,4 @@ Blocks broken by Create contraptions acting as a fake player go through the same
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+All rights reserved — source-available; see [LICENSE](LICENSE). The code is public for viewing only; reuse requires prior written permission. Releases published before this license change remain under MIT for those releases.
