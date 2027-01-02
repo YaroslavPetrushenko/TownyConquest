@@ -77,6 +77,7 @@ decision:
   btn-annex: '&c[Аннексия]'
   btn-hover-puppet: 'Город останется, будет платить {percent}% казны'
   btn-hover-annex: 'Забрать территории города'
+  fallback: '&eВыберите судьбу города: &f/war decide puppet {defender} &7или &f/war decide annex {defender}'
   annex-all: ' (все чанки города переходят вам, город распадается)'
   annex-captured: ' (захваченные чанки и центр)'
   reminder: '&6Напоминание: решите судьбу города &f{defender}&6 - /war decide puppet|annex (осталось {time})'

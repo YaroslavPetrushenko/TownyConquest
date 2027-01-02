@@ -1,13 +1,20 @@
 # TownyConquest
 
-A server-adapted reimplementation of SiegeWar (requires Towny 0.102+, Paper/Purpur, Java 21 or newer).
-Installation: place `target/TownyConquest-1.0.0.jar` in `plugins/`. Configuration: `plugins/TownyConquest/config.yml`; messages: `messages.yml`. Reload: `/waradmin reload`.
+A server-adapted reimplementation of SiegeWar for Towny: symmetrical chunk capture, siege preparation, puppet states, annexation, Create/Aeronautics explosions, Dynmap and Discord integration.
+
+Installation: place `target/TownyConquest-1.0.1.jar` in `plugins/`. Configuration: `plugins/TownyConquest/config.yml`; messages: `plugins/TownyConquest/messages.yml`. Reload: `/waradmin reload`.
 
 ## Compatibility
-- **Minecraft:** 1.21–1.21.11 and 26.1–26.4.1 (tested on Paper 1.21.1, 1.21.11, 26.3, 26.4.1 and Purpur 26.3).
-- **Java:** Java 21 for 1.21.x; Java 25 for 26.x servers.
-- **Server cores:** Paper and Purpur. Spigot/Bukkit are not supported because Towny 0.102+ is Paper-only; Folia is not supported because the plugin uses the Bukkit scheduler.
-- **Required:** Towny 0.102+ (tested with 0.102.0.10 and 0.103.3.0). Optional: Dynmap.
+
+| Server core | Required Towny | Minecraft | Java |
+|---|---|---|---|
+| Paper, Purpur | 0.102+ (tested 0.102.0.10, 0.103.3.0) | 1.21–1.21.11, 26.1–26.4.1 | 21 on 1.21.x, 25 on 26.x |
+| CraftBukkit, Spigot (legacy) | 0.101.2.0 | 1.21–1.21.7 | 21 |
+
+- **Tested:** Paper 1.21.1, 1.21.11, 26.3, 26.4.1; Purpur 26.3; CraftBukkit 1.21.1 and Spigot 1.21.1 with Towny 0.101.2.0.
+- **Why the split:** Towny 0.102+ only ships for Paper/Purpur/Folia and does not load on CraftBukkit/Spigot. On CraftBukkit/Spigot use the last Bukkit-compatible Towny 0.101.2.0 (Minecraft 1.21–1.21.7).
+- **Folia is not supported:** the plugin uses the standard Bukkit scheduler.
+- **Optional:** Dynmap.
 
 ## How a war unfolds
 1. `/war declare <town>` (+ `confirm`) — the mayor/king declares war. There are no flags.
@@ -26,7 +33,66 @@ Installation: place `target/TownyConquest-1.0.0.jar` in `plugins/`. Configuratio
      If no choice is made within `resolution.decision.timeout-hours`, `default-action` is applied.
 
 ## Commands
-`/war declare|status|list|surrender|abandon|decide|release`, `/waradmin reload|list|start|end|skipprep|immunity|cooldown|discord|puppet|decisions|decide`.
+
+Aliases: `/war` = `/conquest` = `/cq`; `/waradmin` = `/wa`. Arguments in `<angle brackets>` are required, `[square brackets]` are optional.
+
+### Player commands — `/war`
+
+| Command | Who | Description |
+|---|---|---|
+| `/war declare <town> [confirm]` | Mayor, king or allowed town/nation rank | Declares war. With `declare.require-confirm: true`, the first call shows preparation/battle duration and asks for `/war declare <town> confirm`. |
+| `/war status [town]` | Everyone | Shows phase and remaining time, captured chunks, home-centre state, immunity, cooldown and puppet relations for your town or the named town. |
+| `/war list` | Everyone | Lists active wars with phase and captured/total chunks. |
+| `/war surrender` | Defender's leader | Surrenders; the attacker gets the winner decision (puppet/annex) when `resolution.surrender.counts-as-home-capture` is enabled. |
+| `/war abandon` | Attacker's leader | Ends the war. Captured chunks remain with their captors when `resolution.abandon.keep-captured-chunks` and `no-home-capture.transfer-captured-chunks` are enabled. |
+| `/war decide <puppet\|annex> [town]` | Top-ranked online player of the winning side | Chooses the defeated town's fate. `town` is the defeated town; optional if only one pending decision fits. |
+| `/war release <town>` | Overlord's leader | Frees a puppet town. |
+
+Examples:
+
+```text
+/war declare BravoTown
+/war declare BravoTown confirm
+/war status
+/war status BravoTown
+/war decide puppet BravoTown
+/war decide annex BravoTown
+/war release BravoTown
+```
+
+### Admin commands — `/waradmin` (permission `townyconquest.admin`)
+
+| Command | Description |
+|---|---|
+| `/waradmin reload` | Reloads `config.yml` and `messages.yml`, restarts the war task and refreshes Dynmap. |
+| `/waradmin list` | Lists all wars (preparation and active). |
+| `/waradmin start <attacker> <defender> [now]` | Starts a war, bypassing declaration checks. Add `now` to skip preparation. Example: `/wa start AlphaTown BravoTown now`. |
+| `/waradmin end <town> [cancel\|finish]` | Ends the war of the named town. Default `cancel` ends silently without resolving territory; `finish` resolves it as a time expiry. |
+| `/waradmin skipprep <town>` | Moves the named town's war from preparation to active battle and resets the battle timer to full duration. |
+| `/waradmin immunity <town> <hours\|clear>` | Sets or clears a town's immunity from declarations. Negative values expire immediately. |
+| `/waradmin cooldown <town> <hours\|clear>` | Sets or clears a town's attacker cooldown. |
+| `/waradmin puppet set <vassal> <overlord>` | Makes one town a puppet of another (rejects self/cyclic relations). |
+| `/waradmin puppet remove <vassal>` | Removes the puppet relation. |
+| `/waradmin decisions` | Shows pending winner decisions and all puppet relations. |
+| `/waradmin decide <winner-town> <puppet\|annex>` | Applies the winner's decision immediately. |
+| `/waradmin discord` | Sends a test message to the configured Discord webhook. |
+
+### Permissions
+
+| Permission | Default | Purpose |
+|---|---|---|
+| `townyconquest.admin` | op | All `/waradmin` subcommands. |
+| `townyconquest.declare` | everyone | `/war declare`; rank rules from `declare.allow-mayor`, `declare.allow-king`, `declare.allowed-town-ranks`, `declare.allowed-nation-ranks` also apply. |
+| `townyconquest.player` | everyone | Declared base `/war` permission. |
+
+### Configuration overview
+
+- `declare.*` — who may declare, confirmation, cost, online player minimums, distance, same-world, neutral towns, new-town protection.
+- `war.*` — preparation/battle duration, nation participation, early end when all chunks are captured, claim/delete locks.
+- `capture.*` — capture/recapture timers, home multiplier and grace, advantage mode, speed bonus, decay/freeze, path and diagonal rules, counted game modes.
+- `protection.*` — invader place/use/break rules, own-placed block breaking, block blacklists/whitelists, explosions, entity damage, PvP, fire.
+- `resolution.*` — no-home-capture transfers, abandon/surrender behavior, decision timeout/ranking, annex and puppet settings.
+- `immunity.*`, `bossbar.*`, `broadcast.*`, `discord.*`, `dynmap.*`, `disabled-worlds`, `autosave-minutes`.
 
 ## Mods (Create and others)
 Block lists in the config accept `create:*`, `minecraft:tnt`, `*_door`, `'#minecraft:doors'`, `'@containers'`, etc.

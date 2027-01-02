@@ -10,10 +10,6 @@ import com.palmergames.bukkit.towny.object.Town;
 import com.palmergames.bukkit.towny.object.TownBlock;
 import com.palmergames.bukkit.towny.object.TownBlockType;
 import com.palmergames.bukkit.towny.object.WorldCoord;
-import net.md_5.bungee.api.chat.ClickEvent;
-import net.md_5.bungee.api.chat.HoverEvent;
-import net.md_5.bungee.api.chat.TextComponent;
-import net.md_5.bungee.api.chat.hover.content.Text;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -1000,14 +996,30 @@ public final class WarManager {
                 "annex-extra", Msg.get(s.annexTakeAll ? "decision.annex-all" : "decision.annex-captured")};
         Msg.send(p, "decision.prompt", kv);
 
-        TextComponent puppet = new TextComponent(Msg.get("decision.btn-puppet"));
-        puppet.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/war decide puppet " + d.defenderName));
-        puppet.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
-                new Text(Msg.get("decision.btn-hover-puppet", "percent", trim(s.puppetPercent)))));
-        TextComponent annex = new TextComponent(Msg.get("decision.btn-annex"));
-        annex.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/war decide annex " + d.defenderName));
-        annex.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, new Text(Msg.get("decision.btn-hover-annex"))));
-        p.spigot().sendMessage(puppet, new TextComponent("  "), annex);
+        if (hasSpigotButtons(p)) {
+            try {
+                SpigotButtons.sendDecisionButtons(p,
+                        Msg.get("decision.btn-puppet"),
+                        Msg.get("decision.btn-hover-puppet", "percent", trim(s.puppetPercent)),
+                        "/war decide puppet " + d.defenderName,
+                        Msg.get("decision.btn-annex"),
+                        Msg.get("decision.btn-hover-annex"),
+                        "/war decide annex " + d.defenderName);
+                return;
+            } catch (Throwable ignored) {
+                // Fall back to plain text if a server core does not provide Spigot chat components.
+            }
+        }
+        Msg.sendRaw(p, "decision.fallback", "defender", d.defenderName);
+    }
+
+    private static boolean hasSpigotButtons(Player p) {
+        try {
+            p.getClass().getMethod("spigot");
+            return true;
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 
     public PendingDecision findDecision(UUID decider, String defenderName) throws ConquestException {
