@@ -18,6 +18,8 @@ public class PendingDecision {
     public final long createdAt;
     public final long expiresAt;
     public final List<WorldCoord> captured = new ArrayList<>();
+    /** Центр проигравшего города на момент окончания войны (не зависит от последующих /t set spawn). */
+    public WorldCoord home;
 
     public transient long lastReminder;
 

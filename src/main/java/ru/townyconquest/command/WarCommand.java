@@ -107,7 +107,8 @@ public final class WarCommand implements TabExecutor {
         War w = wm().warOfTown(t);
         long now = System.currentTimeMillis();
         if (w == null) {
-            Msg.send(sender, "cmd.status-none");
+            if (args.length >= 2) Msg.send(sender, "cmd.status-none-town", "town", t.getName());
+            else Msg.send(sender, "cmd.status-none");
         } else {
             Msg.sendRaw(sender, "cmd.status-header", "attacker", w.attackerName, "defender", w.defenderName);
             if (w.isActive()) Msg.sendRaw(sender, "cmd.status-phase-active", "time", Msg.duration(w.endsAt - now));
@@ -182,7 +183,7 @@ public final class WarCommand implements TabExecutor {
     @Override
     public List<String> onTabComplete(CommandSender sender, Command cmd, String alias, String[] args) {
         List<String> out = new ArrayList<>();
-        if (args.length == 1) {
+        if (args.length <= 1) {
             for (String s : new String[]{"declare", "status", "list", "surrender", "abandon", "decide", "release", "help"}) out.add(s);
         } else if (args.length == 2) {
             String sub = args[0].toLowerCase(Locale.ROOT);
@@ -204,7 +205,7 @@ public final class WarCommand implements TabExecutor {
                 for (PendingDecision d : wm().decisionsFor(((Player) sender).getUniqueId())) out.add(d.defenderName);
             }
         }
-        String last = args[args.length - 1].toLowerCase(Locale.ROOT);
+        String last = args.length == 0 ? "" : args[args.length - 1].toLowerCase(Locale.ROOT);
         return out.stream().filter(s -> s.toLowerCase(Locale.ROOT).startsWith(last)).sorted().collect(Collectors.toList());
     }
 }

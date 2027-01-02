@@ -8,6 +8,7 @@ import com.palmergames.bukkit.towny.object.Nation;
 import com.palmergames.bukkit.towny.object.Resident;
 import com.palmergames.bukkit.towny.object.Town;
 import com.palmergames.bukkit.towny.object.TownBlock;
+import com.palmergames.bukkit.towny.object.TownBlockType;
 import com.palmergames.bukkit.towny.object.WorldCoord;
 import net.md_5.bungee.api.chat.ClickEvent;
 import net.md_5.bungee.api.chat.HoverEvent;
@@ -87,7 +88,23 @@ public final class WarManager {
 
     public void restartTask() {
         if (task != null) task.cancel();
+        pruneDisabledWorldChunks();
+        lastTick = now();
         task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 40L, S().tickInterval);
+    }
+
+    /** Убирает из активных войн чанки миров, где войны отключены (например, после reload). */
+    private void pruneDisabledWorldChunks() {
+        boolean changed = false;
+        for (War w : wars.values()) {
+            boolean removed = w.chunks.keySet().removeIf(wc -> S().isWorldDisabled(wc.getWorldName()));
+            if (removed) changed = true;
+            if (w.homeAtt != null && !w.chunks.containsKey(w.homeAtt)) w.homeAtt = null;
+            if (w.homeDef != null && !w.chunks.containsKey(w.homeDef)) w.homeDef = null;
+        }
+        chunkIndex.clear();
+        for (War w : wars.values()) if (w.isActive()) indexChunks(w);
+        if (changed) dirty = true;
     }
 
     public void stop() {
@@ -110,7 +127,7 @@ public final class WarManager {
     /** Активная (боевая) война, чья территория включает этот чанк. */
     public War activeWarAt(WorldCoord wc) {
         War w = chunkIndex.get(wc);
-        return w;
+        return w != null && w.isActive() && wars.get(w.id) == w ? w : null;
     }
 
     public War activeWarAt(Location l) {
@@ -145,6 +162,14 @@ public final class WarManager {
     public Long cooldownUntil(UUID town) { return cooldown.get(town); }
 
     public Puppet puppetOf(Town vassal) { return vassal == null ? null : puppets.get(vassal.getUUID()); }
+
+    public boolean hasPendingDecision(Town t) {
+        if (t == null) return false;
+        for (PendingDecision d : decisions.values()) {
+            if (d.attacker.equals(t.getUUID()) || d.defender.equals(t.getUUID())) return true;
+        }
+        return false;
+    }
 
     public List<Puppet> puppetsOf(Town overlord) {
         List<Puppet> out = new ArrayList<>();
@@ -195,13 +220,29 @@ public final class WarManager {
         return null;
     }
 
-    public boolean canLead(Resident r, Town t) {
+    /** Может ли игрок объявлять войну от имени города (настройки declare). */
+    public boolean canDeclare(Resident r, Town t) {
         Settings s = S();
         if (r == null || t == null) return false;
         Town rt = r.getTownOrNull();
         if (rt == null || !rt.getUUID().equals(t.getUUID())) return false;
         if (s.allowMayor && r.isMayor()) return true;
         if (s.allowKing && r.isKing()) return true;
+        for (String rank : s.allowedTownRanks) if (r.hasTownRank(rank)) return true;
+        for (String rank : s.allowedNationRanks) if (r.hasNationRank(rank)) return true;
+        return false;
+    }
+
+    /**
+     * Может ли игрок управлять городом в уже идущей войне (сдаться, выйти, освободить марионетку).
+     * Настройки declare.allow-mayor/allow-king ограничивают только объявление войны.
+     */
+    public boolean canLead(Resident r, Town t) {
+        Settings s = S();
+        if (r == null || t == null) return false;
+        Town rt = r.getTownOrNull();
+        if (rt == null || !rt.getUUID().equals(t.getUUID())) return false;
+        if (r.isMayor() || r.isKing()) return true;
         for (String rank : s.allowedTownRanks) if (r.hasTownRank(rank)) return true;
         for (String rank : s.allowedNationRanks) if (r.hasNationRank(rank)) return true;
         return false;
@@ -224,7 +265,7 @@ public final class WarManager {
         Resident r = TownyAPI.getInstance().getResident(p);
         Town att = r == null ? null : r.getTownOrNull();
         if (att == null) throw ConquestException.of("err.no-town");
-        if (!canLead(r, att)) throw ConquestException.of("err.not-leader");
+        if (!canDeclare(r, att)) throw ConquestException.of("err.not-leader");
         checkDeclare(att, def);
         return att;
     }
@@ -253,9 +294,13 @@ public final class WarManager {
 
         TownBlock ah = att.getHomeBlockOrNull();
         TownBlock dh = def.getHomeBlockOrNull();
+        if ((ah != null && S().isWorldDisabled(ah.getWorldCoord().getWorldName()))
+                || (dh != null && S().isWorldDisabled(dh.getWorldCoord().getWorldName()))
+                || !hasEnabledClaims(att) || !hasEnabledClaims(def)) {
+            throw ConquestException.of("err.world-disabled");
+        }
         if (dh != null) {
             String dw = dh.getWorldCoord().getWorldName();
-            if (s.disabledWorlds.contains(dw.toLowerCase(java.util.Locale.ROOT))) throw ConquestException.of("err.world-disabled");
             if (ah != null) {
                 String aw = ah.getWorldCoord().getWorldName();
                 if (s.requireSameWorld && !aw.equals(dw)) throw ConquestException.of("err.different-world");
@@ -310,6 +355,14 @@ public final class WarManager {
         }
     }
 
+    private boolean hasEnabledClaims(Town t) {
+        if (t == null) return false;
+        for (TownBlock tb : t.getTownBlocks()) {
+            if (!S().isWorldDisabled(tb.getWorldCoord().getWorldName())) return true;
+        }
+        return false;
+    }
+
     /** Списывает стоимость объявления; если оплата не прошла (например, ошибка экономики) - война не начинается. */
     private void chargeDeclare(Town att) throws ConquestException {
         double cost = S().declareCost;
@@ -337,6 +390,8 @@ public final class WarManager {
         w.homeDef = centerOf(def);
         for (TownBlock tb : new ArrayList<>(att.getTownBlocks())) addChunk(w, tb.getWorldCoord(), true, w.homeAtt);
         for (TownBlock tb : new ArrayList<>(def.getTownBlocks())) addChunk(w, tb.getWorldCoord(), false, w.homeDef);
+        if (w.homeAtt != null && !w.chunks.containsKey(w.homeAtt)) w.homeAtt = null;
+        if (w.homeDef != null && !w.chunks.containsKey(w.homeDef)) w.homeDef = null;
         register(w);
         if (applyCooldown) cooldown.put(att.getUUID(), now + s.attackerCooldownMillis);
 
@@ -345,14 +400,20 @@ public final class WarManager {
         if (s.bcDeclare) Msg.broadcast("declare.broadcast", kv);
         else broadcastWar(w, "declare.broadcast", kv);
         messageTown(def, "declare.target-warning", kv);
-        plugin.discord().warDeclared(w, att, def);
+        try {
+            plugin.discord().warDeclared(w, att, def);
+        } catch (Throwable t) {
+            plugin.getLogger().log(Level.WARNING, "Не удалось подготовить объявление войны для Discord", t);
+        }
         if (w.phase == War.Phase.ACTIVE) announceStart(w);
         dirty = true;
         save();
         return w;
     }
 
-    private static void addChunk(War w, WorldCoord wc, boolean ownerAttacker, WorldCoord home) {
+    private void addChunk(War w, WorldCoord wc, boolean ownerAttacker, WorldCoord home) {
+        if (w.chunks.containsKey(wc)) return;
+        if (S().isWorldDisabled(wc.getWorldName())) return;
         ChunkState cs = new ChunkState();
         cs.ownerAttacker = ownerAttacker;
         cs.home = wc.equals(home);
@@ -443,7 +504,7 @@ public final class WarManager {
         for (Player p : Bukkit.getOnlinePlayers()) {
             if (p.isDead() || !s.countGameModes.contains(p.getGameMode())) continue;
             WorldCoord wc = WorldCoord.parseWorldCoord(p.getLocation());
-            War w = chunkIndex.get(wc);
+            War w = activeWarAt(wc);
             if (w == null) continue;
             Side side = sideOf(w, p);
             if (side == Side.NONE) continue;
@@ -461,34 +522,33 @@ public final class WarManager {
                 int[] c = counts.get(wc);
                 cs.attackers = c == null ? 0 : c[0];
                 cs.defenders = c == null ? 0 : c[1];
-                if (stepChunk(w, wc, cs, dt)) changed = true;
+                if (stepChunk(w, wc, cs, dt, now)) changed = true;
             }
             if (changed) dirty = true;
 
             // Центр удерживается врагом дольше времени на отбивание - его владелец проигрывает
-            for (boolean att : new boolean[]{false, true}) {
-                WorldCoord h = att ? w.homeAtt : w.homeDef;
-                ChunkState hc = h == null ? null : w.chunks.get(h);
-                if (hc != null && hc.captured && now - hc.capturedAt >= s.homeGraceMillis) {
-                    w.loser = att ? Side.ATTACKER : Side.DEFENDER;
-                    endWar(w, EndReason.HOME_CAPTURED);
-                    break;
-                }
+            Side homeLoser = expiredHomeLoser(w, now);
+            if (homeLoser != Side.NONE) {
+                w.loser = homeLoser;
+                endWar(w, EndReason.HOME_CAPTURED);
+                continue;
             }
-            if (!wars.containsKey(w.id) || !changed || !s.endWhenAllCaptured) continue;
-            for (boolean att : new boolean[]{false, true}) {
-                if (w.totalOf(att) > 0 && w.capturedOf(att) == w.totalOf(att)) {
-                    w.loser = att ? Side.ATTACKER : Side.DEFENDER;
-                    endWar(w, EndReason.ALL_CAPTURED);
-                    break;
-                }
+            if (!s.endWhenAllCaptured || !wars.containsKey(w.id)) continue;
+            Side allLoser = allCapturedLoser(w);
+            if (allLoser != Side.NONE) {
+                w.loser = allLoser;
+                endWar(w, EndReason.ALL_CAPTURED);
             }
         }
     }
 
     /** Один шаг захвата чанка. Возвращает true, если чанк сменил статус (захвачен / отбит). */
-    private boolean stepChunk(War w, WorldCoord wc, ChunkState cs, double dt) {
+    private boolean stepChunk(War w, WorldCoord wc, ChunkState cs, double dt, long timestamp) {
         Settings s = S();
+        if (s.isWorldDisabled(wc.getWorldName())) {
+            cs.status = ChunkState.Status.IDLE;
+            return false;
+        }
         // Захватывает противник владельца чанка; когда чанк захвачен - отбивает владелец
         int ownerCount = cs.ownerAttacker ? cs.attackers : cs.defenders;
         int enemyCount = cs.ownerAttacker ? cs.defenders : cs.attackers;
@@ -529,12 +589,38 @@ public final class WarManager {
         if (cs.progress >= 1.0) {
             cs.progress = 0;
             cs.captured = !cs.captured;
-            cs.capturedAt = cs.captured ? now() : 0;
+            cs.capturedAt = cs.captured ? timestamp : 0;
             cs.status = ChunkState.Status.IDLE;
             announceFlip(w, wc, cs);
             return true;
         }
         return false;
+    }
+
+    /** Кто проигрывает по истёкшему времени удержания центра (если оба — у кого центр захвачен раньше). */
+    private Side expiredHomeLoser(War w, long now) {
+        long grace = S().homeGraceMillis;
+        ChunkState a = w.homeAtt == null ? null : w.chunks.get(w.homeAtt);
+        ChunkState d = w.homeDef == null ? null : w.chunks.get(w.homeDef);
+        boolean ac = a != null && a.captured && now - a.capturedAt >= grace;
+        boolean dc = d != null && d.captured && now - d.capturedAt >= grace;
+        if (ac && dc) return a.capturedAt <= d.capturedAt ? Side.ATTACKER : Side.DEFENDER;
+        if (ac) return Side.ATTACKER;
+        if (dc) return Side.DEFENDER;
+        return Side.NONE;
+    }
+
+    /** Кто проигрывает, если у него захвачены все чанки. */
+    private Side allCapturedLoser(War w) {
+        boolean attAll = w.totalOf(true) > 0 && w.capturedOf(true) == w.totalOf(true);
+        boolean defAll = w.totalOf(false) > 0 && w.capturedOf(false) == w.totalOf(false);
+        if (attAll && defAll) {
+            Side byHome = earliestCapturedHomeLoser(w);
+            return byHome != Side.NONE ? byHome : Side.DEFENDER;
+        }
+        if (attAll) return Side.ATTACKER;
+        if (defAll) return Side.DEFENDER;
+        return Side.NONE;
     }
 
     /**
@@ -699,8 +785,8 @@ public final class WarManager {
 
     public void endWar(War w, EndReason reason) {
         if (wars.remove(w.id) == null) return;
-        warByTown.remove(w.attacker);
-        warByTown.remove(w.defender);
+        warByTown.remove(w.attacker, w);
+        warByTown.remove(w.defender, w);
         for (WorldCoord k : w.chunks.keySet()) chunkIndex.remove(k, w);
 
         Settings s = S();
@@ -728,7 +814,6 @@ public final class WarManager {
 
         if (!silent) {
             immunity.put(w.defender, now() + s.defenderImmunityMillis);
-            if (loser == Side.ATTACKER) immunity.put(w.attacker, now() + s.defenderImmunityMillis);
         }
 
         String key;
@@ -748,7 +833,13 @@ public final class WarManager {
         if (s.bcWarEnd && !silent) Msg.broadcast(key, kv);
         else broadcastWar(w, key, kv);
 
-        if (!silent) plugin.discord().warEnded(w, reason);
+        if (!silent) {
+            try {
+                plugin.discord().warEnded(w, reason);
+            } catch (Throwable t) {
+                plugin.getLogger().log(Level.WARNING, "Не удалось подготовить итог войны для Discord", t);
+            }
+        }
 
         if (att != null && def != null) {
             try {
@@ -775,6 +866,10 @@ public final class WarManager {
 
     /** По истечению времени проигрывает тот, чей центр захвачен (если оба - тот, чей захвачен раньше). */
     private Side expiryLoser(War w) {
+        return earliestCapturedHomeLoser(w);
+    }
+
+    private Side earliestCapturedHomeLoser(War w) {
         ChunkState a = w.homeAtt == null ? null : w.chunks.get(w.homeAtt);
         ChunkState d = w.homeDef == null ? null : w.chunks.get(w.homeDef);
         boolean ac = a != null && a.captured;
@@ -830,7 +925,7 @@ public final class WarManager {
         List<WorldCoord> captured = loser == Side.DEFENDER ? capDef : capAtt;
         WorldCoord lostHome = loser == Side.DEFENDER ? w.homeDef : w.homeAtt;
         if (lostHome != null && !captured.contains(lostHome)) captured.add(lostHome);
-        createDecision(w, winner, lost, captured);
+        createDecision(w, winner, lost, captured, lostHome);
     }
 
     // ------------------------------------------------------------------ decisions
@@ -847,10 +942,11 @@ public final class WarManager {
         Nation rn = rt.getNationOrNull();
         boolean sameNation = wn != null && rn != null && wn.getUUID().equals(rn.getUUID());
         if (r.isKing() && s.nationLeaderDecides && sameNation) return 100;
+        if (inWinner && r.isMayor()) return 90;
+        // Нация-победительница участвует в войне целиком, поэтому её ранги могут решать
+        // из любого города той же нации; городские ранги — только из города-победителя.
+        if (sameNation) for (String rank : s.decisionNationRanks) if (r.hasNationRank(rank)) return 50;
         if (!inWinner) return 0;
-        if (r.isKing()) return 90;
-        if (r.isMayor()) return 90;
-        for (String rank : s.decisionNationRanks) if (r.hasNationRank(rank)) return 50;
         for (String rank : s.decisionTownRanks) if (r.hasTownRank(rank)) return 40;
         return 0;
     }
@@ -871,13 +967,14 @@ public final class WarManager {
         return best;
     }
 
-    private void createDecision(War w, Town att, Town def, List<WorldCoord> captured) {
+    private void createDecision(War w, Town att, Town def, List<WorldCoord> captured, WorldCoord lostHome) {
         Settings s = S();
         long now = now();
         PendingDecision d = new PendingDecision(UUID.randomUUID(), att.getUUID(), def.getUUID(), now, now + s.decisionTimeoutMillis);
         d.attackerName = att.getName();
         d.defenderName = def.getName();
         d.captured.addAll(captured);
+        d.home = lostHome;
         decisions.put(d.id, d);
         Player top = topDecider(d);
         d.decider = top == null ? null : top.getUniqueId();
@@ -966,29 +1063,29 @@ public final class WarManager {
             }
         }
         int n = transfer(coords, att, def);
-        plugin.discord().fate("annex", d.attackerName, d.defenderName, "count", n, "deleted", s.annexTakeAll);
+        boolean deleted = s.annexTakeAll
+                ? deleteTown(def)
+                : fixHome(def, d.home != null ? d.home : centerOf(def));
+        notifyFate("annex", d, "count", n, "deleted", deleted);
         announceResult("decision.annex-done", d, "count", n);
-        if (s.annexTakeAll) {
-            deleteTown(def);
-            announceResult("decision.annex-deleted", d);
-        } else {
-            fixHome(def, null);
-        }
+        if (deleted) announceResult("decision.annex-deleted", d);
     }
 
     private void puppet(PendingDecision d, Town att, Town def) {
         Settings s = S();
+        WorldCoord center = d.home != null ? d.home : centerOf(def);
         if (s.puppetTransferChunks) {
             List<WorldCoord> list = new ArrayList<>(d.captured);
-            list.remove(centerOf(def));
+            list.remove(center);
             int n = transfer(list, att, def);
             if (n > 0) announceResult("decision.puppet-chunks", d, "count", n);
         }
         long now = now();
         long exp = s.puppetDurationMillis > 0 ? now + s.puppetDurationMillis : 0;
+        breakPuppetCycleForWar(def, att);
         puppets.put(def.getUUID(), new Puppet(def.getUUID(), att.getUUID(), now, exp));
         syncNation(def, att);
-        plugin.discord().fate("puppet", d.attackerName, d.defenderName, "percent", trim(s.puppetPercent));
+        notifyFate("puppet", d, "percent", trim(s.puppetPercent));
         announceResult("decision.puppet", d, "percent", trim(s.puppetPercent));
     }
 
@@ -1022,10 +1119,18 @@ public final class WarManager {
 
     private void captureOnly(PendingDecision d, Town att, Town def) {
         List<WorldCoord> list = new ArrayList<>(d.captured);
-        list.remove(centerOf(def));
+        list.remove(d.home != null ? d.home : centerOf(def));
         int n = transfer(list, att, def);
-        plugin.discord().fate("none", d.attackerName, d.defenderName, "count", n);
+        notifyFate("none", d, "count", n);
         announceResult("decision.none", d, "count", n);
+    }
+
+    private void notifyFate(String kind, PendingDecision d, Object... extra) {
+        try {
+            plugin.discord().fate(kind, d.attackerName, d.defenderName, extra);
+        } catch (Throwable t) {
+            plugin.getLogger().log(Level.WARNING, "Не удалось подготовить итог решения для Discord", t);
+        }
     }
 
     private void announceResult(String key, PendingDecision d, Object... extra) {
@@ -1046,6 +1151,7 @@ public final class WarManager {
 
     /** Передаёт чанки городу-победителю. Возвращает число реально переданных. */
     private int transfer(Collection<WorldCoord> coords, Town to, Town from) {
+        if (coords == null || to == null || from == null || to.getUUID().equals(from.getUUID())) return 0;
         int n = 0;
         for (WorldCoord wc : new ArrayList<>(coords)) {
             TownBlock tb = wc.getTownBlockOrNull();
@@ -1053,9 +1159,19 @@ public final class WarManager {
             Town owner = tb.getTownOrNull();
             if (owner == null || !owner.getUUID().equals(from.getUUID())) continue;
             try {
-                tb.removeResident();
+                // Как при перезахвате Towny: снимаем владельца участка без сторонних отмен,
+                // затем переносим участок и сбрасываем настройки/тип под нового хозяина.
+                if (tb.hasResident()) tb.setResident(null, false);
                 tb.setPlotPrice(-1);
                 tb.setTown(to);
+                if (tb.getTownOrNull() == null || !to.getUUID().equals(tb.getTownOrNull().getUUID())
+                        || !to.hasTownBlock(tb)) {
+                    plugin.getLogger().warning("Не удалось закрепить чанк " + wc + " за городом " + to.getName());
+                    continue;
+                }
+                tb.setTrustedResidents(null);
+                tb.setPermissionOverrides(null);
+                tb.setType(TownBlockType.RESIDENTIAL);
                 tb.save();
                 n++;
             } catch (Throwable t) {
@@ -1067,49 +1183,94 @@ public final class WarManager {
         return n;
     }
 
-    /** Если у города пропал центр, назначает новый ближайший чанк; если чанков нет - удаляет город. */
-    private void fixHome(Town t, WorldCoord oldHome) {
+    /**
+     * Если у города пропал центр, назначает новый ближайший чанк (предпочитая мир старого центра);
+     * если чанков нет - удаляет город. Возвращает true, если город был удалён.
+     */
+    private boolean fixHome(Town t, WorldCoord oldHome) {
+        if (t == null) return false;
         if (t.getNumTownBlocks() == 0) {
-            deleteTown(t);
-            return;
+            return deleteTown(t);
         }
-        if (t.hasHomeBlock()) return;
+        TownBlock current = t.getHomeBlockOrNull();
+        if (current != null && t.hasTownBlock(current)
+                && current.getTownOrNull() != null && t.getUUID().equals(current.getTownOrNull().getUUID())) {
+            // Дом есть; чиним только устаревший спавн, если он остался в уже чужом чанке.
+            Location sp = t.getSpawnOrNull();
+            boolean spawnOk = false;
+            if (sp != null && sp.getWorld() != null) {
+                TownBlock spawnBlock = WorldCoord.parseWorldCoord(sp).getTownBlockOrNull();
+                spawnOk = spawnBlock != null && spawnBlock.getTownOrNull() != null
+                        && t.getUUID().equals(spawnBlock.getTownOrNull().getUUID());
+            }
+            if (!spawnOk) {
+                try {
+                    placeSpawn(t, current);
+                    t.save();
+                } catch (Throwable ex) {
+                    plugin.getLogger().log(Level.WARNING, "Не удалось восстановить спавн города " + t.getName(), ex);
+                }
+            }
+            return false;
+        }
         TownBlock best = null;
         double bestD = Double.MAX_VALUE;
         for (TownBlock tb : t.getTownBlocks()) {
-            double d = 0;
-            if (oldHome != null && tb.getWorldCoord().getWorldName().equals(oldHome.getWorldName())) {
-                double dx = tb.getX() - oldHome.getX();
-                double dz = tb.getZ() - oldHome.getZ();
-                d = dx * dx + dz * dz;
-            }
-            if (d < bestD) {
+            if (oldHome != null && !tb.getWorldCoord().getWorldName().equals(oldHome.getWorldName())) continue;
+            double dx = oldHome == null ? 0 : tb.getX() - oldHome.getX();
+            double dz = oldHome == null ? 0 : tb.getZ() - oldHome.getZ();
+            double d = dx * dx + dz * dz;
+            if (best == null || d < bestD) {
                 bestD = d;
                 best = tb;
             }
         }
-        if (best == null) return;
+        if (best == null && oldHome != null) {
+            for (TownBlock tb : t.getTownBlocks()) {
+                best = tb;
+                break;
+            }
+        }
+        if (best == null) return false;
         try {
             t.setHomeBlock(best);
-            World world = best.getWorldCoord().getBukkitWorld();
-            if (world != null) {
-                int x = best.getX() * CHUNK + CHUNK / 2;
-                int z = best.getZ() * CHUNK + CHUNK / 2;
-                int y = world.getHighestBlockYAt(x, z) + 1;
-                t.setSpawn(new Location(world, x + 0.5, y, z + 0.5));
-            }
+            placeSpawn(t, best);
             t.save();
         } catch (Throwable ex) {
             plugin.getLogger().log(Level.WARNING, "Не удалось переназначить центр города " + t.getName(), ex);
         }
+        return false;
     }
 
-    private void deleteTown(Town t) {
+    private void placeSpawn(Town t, TownBlock block) {
+        World world = block.getWorldCoord().getBukkitWorld();
+        if (world == null) return;
+        int x = block.getX() * CHUNK + CHUNK / 2;
+        int z = block.getZ() * CHUNK + CHUNK / 2;
+        int y = world.getHighestBlockYAt(x, z) + 1;
+        t.setSpawn(new Location(world, x + 0.5, y, z + 0.5));
+    }
+
+    private boolean deleteTown(Town t) {
+        if (t == null) return false;
+        boolean deleted = false;
         try {
-            TownyUniverse.getInstance().getDataSource().removeTown(t, DeleteTownEvent.Cause.UNKNOWN);
+            deleted = TownyUniverse.getInstance().getDataSource().removeTown(t, DeleteTownEvent.Cause.UNKNOWN);
         } catch (Throwable ex) {
             plugin.getLogger().log(Level.WARNING, "Не удалось удалить город " + t.getName(), ex);
         }
+        if (!deleted) {
+            plugin.getLogger().warning("Город " + t.getName() + " не был удалён (операция отменена или не выполнена).");
+            return false;
+        }
+        UUID id = t.getUUID();
+        puppets.remove(id);
+        puppets.values().removeIf(p -> p.overlord.equals(id));
+        decisions.values().removeIf(d -> d.attacker.equals(id) || d.defender.equals(id));
+        immunity.remove(id);
+        cooldown.remove(id);
+        dirty = true;
+        return true;
     }
 
     // ------------------------------------------------------------------ commands: surrender / abandon / puppets
@@ -1149,13 +1310,42 @@ public final class WarManager {
         save();
     }
 
-    public void setPuppet(Town vassal, Town overlord) {
+    public void setPuppet(Town vassal, Town overlord) throws ConquestException {
+        if (vassal.getUUID().equals(overlord.getUUID())) throw ConquestException.of("err.puppet-self");
+        if (createsPuppetCycle(vassal.getUUID(), overlord.getUUID())) {
+            throw ConquestException.of("err.puppet-cycle");
+        }
         long now = now();
         long exp = S().puppetDurationMillis > 0 ? now + S().puppetDurationMillis : 0;
         puppets.put(vassal.getUUID(), new Puppet(vassal.getUUID(), overlord.getUUID(), now, exp));
         syncNation(vassal, overlord);
         dirty = true;
         save();
+    }
+
+    /** Создаст ли зависимость vassal -> overlord цикл в существующих связях марионеток. */
+    private boolean createsPuppetCycle(UUID vassal, UUID overlord) {
+        Set<UUID> seen = new HashSet<>();
+        UUID cur = overlord;
+        while (cur != null) {
+            if (cur.equals(vassal)) return true;
+            if (!seen.add(cur)) return true;
+            Puppet p = puppets.get(cur);
+            cur = p == null ? null : p.overlord;
+        }
+        return false;
+    }
+
+    /** Победитель не может стать марионеткой собственного вассала: разрываем старую связь. */
+    private void breakPuppetCycleForWar(Town vassal, Town overlord) {
+        if (!createsPuppetCycle(vassal.getUUID(), overlord.getUUID())) return;
+        Puppet removed = puppets.remove(overlord.getUUID());
+        if (removed != null) {
+            Town oldOverlord = town(removed.overlord);
+            plugin.getLogger().info("Связь марионетки " + overlord.getName() + " -> "
+                    + (oldOverlord == null ? removed.overlord : oldOverlord.getName())
+                    + " разорвана, чтобы избежать цикла при новой зависимости.");
+        }
     }
 
     public void setCooldown(UUID town, Long until) {
@@ -1216,6 +1406,10 @@ public final class WarManager {
                 dirty = true;
             }
         }
+
+        boolean cleaned = immunity.entrySet().removeIf(e -> e.getValue() == null || e.getValue() <= now);
+        cleaned |= cooldown.entrySet().removeIf(e -> e.getValue() == null || e.getValue() <= now);
+        if (cleaned) dirty = true;
 
         if (s.paymentMode == Settings.PaymentMode.INTERVAL && now - lastPay >= s.paymentIntervalMillis) {
             lastPay = now;
@@ -1287,8 +1481,6 @@ public final class WarManager {
     private File dataFile() { return new File(plugin.getDataFolder(), "data.yml"); }
 
     public void save() {
-        lastSave = now();
-        dirty = false;
         YamlConfiguration y = new YamlConfiguration();
         y.set("last-pay", lastPay);
 
@@ -1334,6 +1526,7 @@ public final class WarManager {
             if (d.decider != null) y.set(b + "decider", d.decider.toString());
             y.set(b + "created", d.createdAt);
             y.set(b + "expires", d.expiresAt);
+            if (d.home != null) y.set(b + "home", encode(d.home));
             List<String> cl = new ArrayList<>();
             for (WorldCoord wc : d.captured) cl.add(encode(wc));
             y.set(b + "captured", cl);
@@ -1342,7 +1535,16 @@ public final class WarManager {
             plugin.getDataFolder().mkdirs();
             File tmp = new File(plugin.getDataFolder(), "data.yml.tmp");
             y.save(tmp);
-            java.nio.file.Files.move(tmp.toPath(), dataFile().toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            try {
+                java.nio.file.Files.move(tmp.toPath(), dataFile().toPath(),
+                        java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            } catch (java.nio.file.AtomicMoveNotSupportedException ex) {
+                java.nio.file.Files.move(tmp.toPath(), dataFile().toPath(),
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
+            lastSave = now();
+            dirty = false;
         } catch (IOException ex) {
             plugin.getLogger().log(Level.SEVERE, "Не удалось сохранить data.yml", ex);
         }
@@ -1359,8 +1561,18 @@ public final class WarManager {
             for (String id : ws.getKeys(false)) {
                 try {
                     ConfigurationSection c = ws.getConfigurationSection(id);
+                    if (c == null) continue;
                     War w = new War(UUID.fromString(id), UUID.fromString(c.getString("attacker")),
                             UUID.fromString(c.getString("defender")));
+                    if (town(w.attacker) == null || town(w.defender) == null) {
+                        plugin.getLogger().warning("Война " + id + " пропущена: один из городов не найден.");
+                        continue;
+                    }
+                    if (w.attacker.equals(w.defender)
+                            || warByTown.containsKey(w.attacker) || warByTown.containsKey(w.defender)) {
+                        plugin.getLogger().warning("Война " + id + " пропущена: город уже участвует в другой войне.");
+                        continue;
+                    }
                     w.attackerName = c.getString("attacker-name", "?");
                     w.defenderName = c.getString("defender-name", "?");
                     String dec = c.getString("declarer");
@@ -1375,6 +1587,7 @@ public final class WarManager {
                     for (String line : c.getStringList("chunks")) {
                         String[] p = line.split(";");
                         if (p.length < 6) continue;
+                        if (S().isWorldDisabled(p[0])) continue;
                         WorldCoord wc = new WorldCoord(p[0], Integer.parseInt(p[1]), Integer.parseInt(p[2]));
                         ChunkState cs = new ChunkState();
                         cs.home = "1".equals(p[3]);
@@ -1384,6 +1597,8 @@ public final class WarManager {
                         cs.capturedAt = p.length > 7 ? Long.parseLong(p[7]) : (cs.captured ? now() : 0);
                         w.chunks.put(wc, cs);
                     }
+                    if (w.homeAtt != null && !w.chunks.containsKey(w.homeAtt)) w.homeAtt = null;
+                    if (w.homeDef != null && !w.chunks.containsKey(w.homeDef)) w.homeDef = null;
                     register(w);
                 } catch (Exception ex) {
                     plugin.getLogger().log(Level.WARNING, "Не удалось загрузить войну " + id, ex);
@@ -1398,24 +1613,30 @@ public final class WarManager {
             for (String id : ps.getKeys(false)) {
                 try {
                     ConfigurationSection c = ps.getConfigurationSection(id);
+                    if (c == null) continue;
                     UUID v = UUID.fromString(id);
-                    puppets.put(v, new Puppet(v, UUID.fromString(c.getString("overlord")), c.getLong("since"), c.getLong("expires")));
+                    UUID overlord = UUID.fromString(c.getString("overlord"));
+                    if (v.equals(overlord)) continue;
+                    puppets.put(v, new Puppet(v, overlord, c.getLong("since"), c.getLong("expires")));
                 } catch (Exception ex) {
                     plugin.getLogger().log(Level.WARNING, "Не удалось загрузить марионетку " + id, ex);
                 }
             }
         }
+        breakLoadedPuppetCycles();
         ConfigurationSection ds = y.getConfigurationSection("decisions");
         if (ds != null) {
             for (String id : ds.getKeys(false)) {
                 try {
                     ConfigurationSection c = ds.getConfigurationSection(id);
+                    if (c == null) continue;
                     PendingDecision d = new PendingDecision(UUID.fromString(id), UUID.fromString(c.getString("attacker")),
                             UUID.fromString(c.getString("defender")), c.getLong("created"), c.getLong("expires"));
                     d.attackerName = c.getString("attacker-name", "?");
                     d.defenderName = c.getString("defender-name", "?");
                     String dec = c.getString("decider");
                     if (dec != null) d.decider = UUID.fromString(dec);
+                    if (c.getString("home") != null) d.home = decode(c.getString("home"));
                     for (String s : c.getStringList("captured")) d.captured.add(decode(s));
                     decisions.put(d.id, d);
                 } catch (Exception ex) {
@@ -1434,6 +1655,25 @@ public final class WarManager {
             try {
                 into.put(UUID.fromString(k), cs.getLong(k));
             } catch (IllegalArgumentException ignored) { }
+        }
+    }
+
+    private void breakLoadedPuppetCycles() {
+        for (UUID start : new ArrayList<>(puppets.keySet())) {
+            Set<UUID> path = new HashSet<>();
+            UUID cur = start;
+            while (cur != null) {
+                if (!path.add(cur)) {
+                    Puppet removed = puppets.remove(cur);
+                    if (removed != null) {
+                        plugin.getLogger().warning("Загружен цикл марионеток; связь " + cur
+                                + " -> " + removed.overlord + " разорвана.");
+                    }
+                    break;
+                }
+                Puppet p = puppets.get(cur);
+                cur = p == null ? null : p.overlord;
+            }
         }
     }
 

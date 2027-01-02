@@ -1,6 +1,6 @@
 # TownyConquest
 
-Territory wars for [Towny](https://modrinth.com/plugin/towny): a SiegeWar-style alternative with **chunk capture, puppet states and annexation**. Needs Towny 0.102+, Paper / Spigot / Arclight 1.21+ and Java 21.
+Territory wars for [Towny](https://modrinth.com/plugin/towny): a SiegeWar-style alternative with **chunk capture, puppet states and annexation**. Needs Towny 0.102+, **Paper or Purpur**, Minecraft **1.21–1.21.11 / 26.1–26.4.1**, and Java 21 (1.21.x) or Java 25 (26.x).
 
 ## How a war works
 
@@ -27,13 +27,21 @@ Territory wars for [Towny](https://modrinth.com/plugin/towny): a SiegeWar-style 
 ## Requirements
 
 - **Towny 0.102+** (required)
+- **Paper or Purpur** server core
+- **Java 21** on 1.21.x, **Java 25** on 26.x
 - Dynmap (optional)
-- Paper, Spigot or Arclight 1.21+, Java 21
+- Spigot/Bukkit are not supported: Towny 0.102+ requires Paper. Folia is not supported because the plugin uses the Bukkit scheduler.
+
+## Compatibility
+
+- **Minecraft:** 1.21, 1.21.1–1.21.11, 26.1, 26.1.1, 26.1.2, 26.2, 26.3, 26.4, 26.4.1
+- **Tested:** Paper 1.21.1, Paper 1.21.11, Paper 26.3, Paper 26.4.1, Purpur 26.3
+- **Towny:** tested with 0.102.0.10 and 0.103.3.0
 
 ## Commands
 
 - `/war` (`/conquest`, `/cq`): `declare`, `status`, `list`, `surrender`, `abandon`, `decide`, `release`
-- `/waradmin` (`/wa`): `reload`, `list`, `start`, `end`, `skipprep`, `immunity`, `puppet`, `decisions`, `decide`, `discord`
+- `/waradmin` (`/wa`): `reload`, `list`, `start`, `end`, `skipprep`, `immunity`, `cooldown`, `puppet`, `decisions`, `decide`, `discord`
 
 | Permission | Default |
 |---|---|
@@ -43,4 +51,4 @@ Territory wars for [Towny](https://modrinth.com/plugin/towny): a SiegeWar-style 
 
 ## Русское описание
 
-Войны за территории для Towny: захват чанков обеими сторонами, марионетки и аннексия, подготовка и бой, иммунитеты, поддержка Create, Dynmap и Discord. Все настройки в `config.yml`, тексты в `messages.yml`.
+Войны за территории для Towny: захват чанков обеими сторонами, марионетки и аннексия, подготовка и бой, иммунитеты, поддержка Create, Dynmap и Discord. Работает на Paper и Purpur с Minecraft 1.21–1.21.11 и 26.1–26.4.1 (Java 21 для 1.21.x, Java 25 для 26.x). Все настройки в `config.yml`, тексты в `messages.yml`.

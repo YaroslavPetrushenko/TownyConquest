@@ -1,10 +1,10 @@
 package ru.townyconquest.model;
 
 import com.palmergames.bukkit.towny.object.WorldCoord;
+import org.bukkit.Material;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -32,8 +32,8 @@ public class War {
     /** Проигравшая сторона (заполняется при окончании войны). */
     public Side loser = Side.NONE;
 
-    /** Блоки, поставленные нападающими в этой войне (в памяти). */
-    public final transient Set<String> placed = ConcurrentHashMap.newKeySet();
+    /** Блоки, поставленные одной стороной на территории другой (ключ -> материал, в памяти). */
+    public final transient Map<String, Material> placed = new ConcurrentHashMap<>();
 
     public War(UUID id, UUID attacker, UUID defender) {
         this.id = id;

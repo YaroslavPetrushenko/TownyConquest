@@ -35,7 +35,13 @@ public final class PlayerListener implements Listener {
         if (w == null) return;
         Side owner = plugin.wars().ownerSide(w, com.palmergames.bukkit.towny.object.WorldCoord.parseWorldCoord(l));
         Side side = plugin.wars().sideOf(w, e.getPlayer());
-        if (side != Side.NONE && owner != Side.NONE && side != owner) w.placed.add(key(l));
+        String key = key(l);
+        if (side != Side.NONE && owner != Side.NONE && side != owner) {
+            w.placed.put(key, e.getBlock().getType());
+        } else {
+            // Владелец (или посторонний) поставил новый блок на этом месте: старый учёт больше не актуален.
+            w.placed.remove(key);
+        }
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

@@ -8,10 +8,15 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import java.io.File;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** Тексты из messages.yml. Плейсхолдеры: {name}. */
 public final class Msg {
+    private static final Pattern PLACEHOLDER = Pattern.compile("\\{([^{}]+)}");
     private static YamlConfiguration cfg = new YamlConfiguration();
     private static String prefix = "";
 
@@ -29,18 +34,39 @@ public final class Msg {
     }
 
     public static String color(String s) {
-        return ChatColor.translateAlternateColorCodes('&', s);
+        return s == null ? "" : ChatColor.translateAlternateColorCodes('&', s);
+    }
+
+    private static String format(String s, Object... kv) {
+        s = s.replace("\\n", "\n");
+        if (kv == null || kv.length < 2) return s;
+        Map<String, String> values = new HashMap<>();
+        for (int i = 0; i + 1 < kv.length; i += 2) {
+            values.put(String.valueOf(kv[i]), String.valueOf(kv[i + 1]));
+        }
+        Matcher m = PLACEHOLDER.matcher(s);
+        StringBuilder out = new StringBuilder();
+        while (m.find()) {
+            String value = values.get(m.group(1));
+            if (value == null) m.appendReplacement(out, Matcher.quoteReplacement(m.group()));
+            else m.appendReplacement(out, Matcher.quoteReplacement(value));
+        }
+        m.appendTail(out);
+        return out.toString();
     }
 
     /** Текст без префикса. kv - пары "ключ", значение. */
     public static String get(String key, Object... kv) {
         String s = cfg.getString(key);
         if (s == null) s = "<" + key + ">";
-        s = s.replace("\\n", "\n");
-        for (int i = 0; i + 1 < kv.length; i += 2) {
-            s = s.replace("{" + kv[i] + "}", String.valueOf(kv[i + 1]));
-        }
-        return color(s);
+        return color(format(s, kv));
+    }
+
+    /** Текст без цветового перевода (для HTML-разметки Dynmap и т.п.). */
+    public static String getRaw(String key, Object... kv) {
+        String s = cfg.getString(key);
+        if (s == null) s = "<" + key + ">";
+        return format(s, kv);
     }
 
     public static void send(CommandSender to, String key, Object... kv) {

@@ -1,7 +1,7 @@
 name: TownyConquest
 main: ru.townyconquest.TownyConquest
 version: ${project.version}
-api-version: '1.20'
+api-version: '1.21'
 author: server
 description: Войны за территории для Towny - захват чанков, марионетки, аннексия.
 depend: [Towny]

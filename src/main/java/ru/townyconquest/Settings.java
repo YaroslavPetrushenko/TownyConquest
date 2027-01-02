@@ -161,7 +161,9 @@ public final class Settings {
 
     public Settings(FileConfiguration c) {
         disabledWorlds = new java.util.HashSet<>();
-        for (String w : c.getStringList("disabled-worlds")) disabledWorlds.add(w.toLowerCase(Locale.ROOT));
+        for (String w : c.getStringList("disabled-worlds")) {
+            if (w != null && !w.isBlank()) disabledWorlds.add(w.toLowerCase(Locale.ROOT));
+        }
         autosaveMinutes = Math.max(1, c.getInt("autosave-minutes", 5));
 
         allowMayor = c.getBoolean("declare.allow-mayor", true);
@@ -169,25 +171,25 @@ public final class Settings {
         allowedTownRanks = c.getStringList("declare.allowed-town-ranks");
         allowedNationRanks = c.getStringList("declare.allowed-nation-ranks");
         requireConfirm = c.getBoolean("declare.require-confirm", true);
-        declareCost = c.getDouble("declare.cost", 0);
-        minOnlineAttackers = c.getInt("declare.min-online-attackers", 1);
-        minOnlineDefenders = c.getInt("declare.min-online-defenders", 0);
-        minDefenderChunks = c.getInt("declare.min-defender-chunks", 1);
-        maxDistance = c.getDouble("declare.max-distance-blocks", 0);
+        declareCost = Math.max(0, c.getDouble("declare.cost", 0));
+        minOnlineAttackers = Math.max(0, c.getInt("declare.min-online-attackers", 1));
+        minOnlineDefenders = Math.max(0, c.getInt("declare.min-online-defenders", 0));
+        minDefenderChunks = Math.max(0, c.getInt("declare.min-defender-chunks", 1));
+        maxDistance = Math.max(0, c.getDouble("declare.max-distance-blocks", 0));
         requireSameWorld = c.getBoolean("declare.require-same-world", true);
         allowSameNation = c.getBoolean("declare.allow-same-nation", false);
         respectNeutral = c.getBoolean("declare.respect-neutral", true);
-        newTownProtectionHours = c.getDouble("declare.new-town-protection-hours", 0);
+        newTownProtectionHours = Math.max(0, c.getDouble("declare.new-town-protection-hours", 0));
 
-        prepMillis = minutes(c.getDouble("war.preparation-minutes", 10));
-        durationMillis = Math.max(60_000L, minutes(c.getDouble("war.duration-minutes", 120)));
+        prepMillis = minutes(Math.max(0, c.getDouble("war.preparation-minutes", 10)));
+        durationMillis = Math.max(60_000L, minutes(Math.max(1, c.getDouble("war.duration-minutes", 120))));
         nationMembersParticipate = c.getBoolean("war.nation-members-participate", true);
         endWhenAllCaptured = c.getBoolean("war.end-when-all-chunks-captured", true);
         blockClaimChanges = c.getBoolean("war.block-claim-changes", true);
         blockTownDelete = c.getBoolean("war.block-town-delete", true);
 
-        defenderImmunityMillis = hours(c.getDouble("immunity.defender-after-war-hours", 48));
-        attackerCooldownMillis = hours(c.getDouble("immunity.attacker-cooldown-hours", 24));
+        defenderImmunityMillis = hours(Math.max(0, c.getDouble("immunity.defender-after-war-hours", 48)));
+        attackerCooldownMillis = hours(Math.max(0, c.getDouble("immunity.attacker-cooldown-hours", 24)));
 
         String inv = c.isConfigurationSection("protection.invaders") ? "protection.invaders" : "protection.attackers";
         attCanPlace = c.getBoolean(inv + ".can-place", true);
@@ -204,7 +206,7 @@ public final class Settings {
         allowBurn = c.getBoolean("protection.allow-burn", false);
 
         chunkSeconds = Math.max(1, c.getDouble("capture.chunk-seconds", 120));
-        homeMultiplier = Math.max(1, c.getDouble("capture.home-multiplier", 3.0));
+        homeMultiplier = Math.max(1, c.getDouble("capture.home-multiplier", 5.0));
         advantageMode = parseEnum(AdvantageMode.class, c.getString("capture.advantage-mode"), AdvantageMode.MORE_THAN_ENEMIES);
         minPlayers = Math.max(1, c.getInt("capture.min-players", 1));
         extraPlayerBonus = Math.max(0, c.getDouble("capture.extra-player-speed-bonus", 0.25));
@@ -231,17 +233,18 @@ public final class Settings {
         nationLeaderDecides = c.getBoolean("resolution.decision.nation-leader-decides", true);
         decisionTownRanks = c.getStringList("resolution.decision.eligible-town-ranks");
         decisionNationRanks = c.getStringList("resolution.decision.eligible-nation-ranks");
-        decisionTimeoutMillis = hours(c.getDouble("resolution.decision.timeout-hours", 24));
+        decisionTimeoutMillis = hours(Math.max(0, c.getDouble("resolution.decision.timeout-hours", 24)));
         decisionReminderMillis = minutes(Math.max(1, c.getDouble("resolution.decision.reminder-minutes", 10)));
         defaultAction = parseEnum(DecisionAction.class, c.getString("resolution.decision.default-action"), DecisionAction.PUPPET);
         annexTakeAll = c.getBoolean("resolution.annex.take-all-claims", true);
         annexBankPercent = clamp(c.getDouble("resolution.annex.take-bank-percent", 100), 0, 100);
         puppetPercent = clamp(c.getDouble("resolution.puppet.payment-percent", 10), 0, 100);
         puppetMin = Math.max(0, c.getDouble("resolution.puppet.min-payment", 0));
-        puppetMax = Math.max(0, c.getDouble("resolution.puppet.max-payment", 0));
+        double configuredMax = Math.max(0, c.getDouble("resolution.puppet.max-payment", 0));
+        puppetMax = configuredMax > 0 && configuredMax < puppetMin ? puppetMin : configuredMax;
         paymentMode = parseEnum(PaymentMode.class, c.getString("resolution.puppet.payment-mode"), PaymentMode.NEW_DAY);
         paymentIntervalMillis = minutes(Math.max(1, c.getDouble("resolution.puppet.payment-interval-minutes", 1440)));
-        puppetDurationMillis = (long) (c.getDouble("resolution.puppet.duration-days", 0) * 86_400_000L);
+        puppetDurationMillis = (long) (Math.max(0, c.getDouble("resolution.puppet.duration-days", 0)) * 86_400_000L);
         puppetTransferChunks = c.getBoolean("resolution.puppet.transfer-captured-chunks", false);
         overlordCanAttack = c.getBoolean("resolution.puppet.overlord-can-attack-puppet", false);
         puppetJoinNation = c.getBoolean("resolution.puppet.join-overlord-nation", true);
@@ -272,6 +275,11 @@ public final class Settings {
         bcWarEnd = c.getBoolean("broadcast.war-end", true);
         bcChunkGlobal = c.getBoolean("broadcast.chunk-captured-global", false);
         bcDecision = c.getBoolean("broadcast.decision-global", true);
+    }
+
+    /** Входит ли мир в список миров, где войны отключены. */
+    public boolean isWorldDisabled(String worldName) {
+        return worldName != null && disabledWorlds.contains(worldName.toLowerCase(Locale.ROOT));
     }
 
     /** Цвет в виде "#RRGGBB" или "RRGGBB". */

@@ -14,6 +14,7 @@ import org.dynmap.markers.MarkerSet;
 import ru.townyconquest.model.ChunkState;
 import ru.townyconquest.model.War;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -69,9 +70,15 @@ public final class DynmapHook {
         if (api == null) return false; // маркеры Dynmap ещё не готовы - попробуем в следующий раз
         Settings s = plugin.settings();
         MarkerSet ms = api.getMarkerSet("townyconquest.wars");
-        String label = plain("dynmap.layer");
-        if (ms == null) ms = api.createMarkerSet("townyconquest.wars", label, null, false);
-        else ms.setMarkerSetLabel(label);
+        String label = raw("dynmap.layer");
+        if (ms == null) {
+            ms = api.createMarkerSet("townyconquest.wars", label, null, false);
+        } else {
+            // После аварийного завершения сервера в слое могут остаться старые маркеры.
+            for (AreaMarker old : new ArrayList<>(ms.getAreaMarkers())) old.deleteMarker();
+            for (Marker old : new ArrayList<>(ms.getMarkers())) old.deleteMarker();
+            ms.setMarkerSetLabel(label);
+        }
         if (ms == null) return false;
         ms.setHideByDefault(s.dynmapHideByDefault);
         ms.setLayerPriority(s.dynmapPriority);
@@ -79,8 +86,9 @@ public final class DynmapHook {
         return true;
     }
 
-    private static String plain(String key, Object... kv) {
-        return ChatColor.stripColor(Msg.get(key, kv));
+    /** Текст для HTML-подписи Dynmap: без цветового перевода, чтобы & в именах не ломал разметку. */
+    private static String raw(String key, Object... kv) {
+        return ChatColor.stripColor(Msg.getRaw(key, kv));
     }
 
     private static String esc(String s) {
@@ -99,7 +107,6 @@ public final class DynmapHook {
     }
 
     private void doRefresh() {
-        if (plugin.wars().allWars().isEmpty() && areas.isEmpty() && points.isEmpty()) return;
         if (!ensureSet()) return;
         Settings s = plugin.settings();
         MarkerAPI api = ((DynmapAPI) Bukkit.getPluginManager().getPlugin("dynmap")).getMarkerAPI();
@@ -121,40 +128,52 @@ public final class DynmapHook {
                 double fillOpacity;
                 int lineColor = cs.ownerAttacker ? s.dynmapAttackerColor : s.dynmapDefenderColor;
                 String status;
+                boolean showArea = true;
                 if (w.isActive() && cs.captured) {
                     fillColor = cs.ownerAttacker ? s.dynmapDefenderColor : s.dynmapAttackerColor;
                     fillOpacity = s.dynmapCapturedOpacity;
-                    status = plain("dynmap.status-held", "captor", captor);
+                    status = raw("dynmap.status-held", "captor", captor);
                 } else if (w.isActive() && s.dynmapShowProgress && cs.progress > 0.01) {
                     fillColor = s.dynmapProgressColor;
                     fillOpacity = s.dynmapCapturedOpacity * 0.7;
-                    status = plain("dynmap.status-progress", "percent", (int) Math.round(cs.progress * 100));
+                    status = raw("dynmap.status-progress", "percent", (int) Math.round(cs.progress * 100));
                 } else if (s.dynmapShowWarZone) {
                     fillColor = lineColor;
                     fillOpacity = s.dynmapZoneOpacity;
-                    status = plain("dynmap.status-safe");
+                    status = raw("dynmap.status-safe");
                 } else {
-                    continue;
+                    // Зона войны может быть скрыта, но центр города всё равно нужно показать.
+                    fillColor = lineColor;
+                    fillOpacity = s.dynmapZoneOpacity;
+                    status = raw("dynmap.status-safe");
+                    showArea = false;
                 }
 
                 String id = w.id + ":" + wc.getWorldName() + ":" + wc.getX() + ":" + wc.getZ();
-                seenAreas.add(id);
-                String label = plain("dynmap.chunk-label", "attacker", esc(w.attackerName), "defender", esc(w.defenderName),
-                        "owner", owner, "status", status);
                 double x0 = wc.getX() * CHUNK;
                 double z0 = wc.getZ() * CHUNK;
-                double[] xs = {x0, x0 + CHUNK};
-                double[] zs = {z0, z0 + CHUNK};
-                AreaMarker am = areas.get(id);
-                if (am == null) {
-                    am = set.createAreaMarker(id, label, true, wc.getWorldName(), xs, zs, false);
-                    if (am == null) continue;
-                    areas.put(id, am);
-                } else {
-                    am.setLabel(label, true);
+                if (showArea) {
+                    seenAreas.add(id);
+                    String label = raw("dynmap.chunk-label", "attacker", esc(w.attackerName), "defender", esc(w.defenderName),
+                            "owner", owner, "status", status);
+                    double[] xs = {x0, x0 + CHUNK};
+                    double[] zs = {z0, z0 + CHUNK};
+                    AreaMarker am = areas.get(id);
+                    if (am == null) {
+                        am = set.createAreaMarker(id, label, true, wc.getWorldName(), xs, zs, false);
+                        if (am == null) {
+                            seenAreas.remove(id);
+                        } else {
+                            areas.put(id, am);
+                        }
+                    } else {
+                        am.setLabel(label, true);
+                    }
+                    if (am != null) {
+                        am.setFillStyle(fillOpacity, fillColor);
+                        am.setLineStyle(cs.home ? 3 : 1, 0.8, lineColor);
+                    }
                 }
-                am.setFillStyle(fillOpacity, fillColor);
-                am.setLineStyle(cs.home ? 3 : 1, 0.8, lineColor);
 
                 // Маркер-иконка на центре города
                 if (cs.home && s.dynmapShowCenters) {
@@ -165,9 +184,9 @@ public final class DynmapHook {
                         String extra = status;
                         if (w.isActive() && cs.captured) {
                             long left = Math.max(0, cs.capturedAt + s.homeGraceMillis - now);
-                            extra = plain("dynmap.home-countdown", "time", Msg.duration(left));
+                            extra = raw("dynmap.home-countdown", "time", Msg.duration(left));
                         }
-                        String plabel = plain("dynmap.home-label", "owner", owner, "attacker", esc(w.attackerName),
+                        String plabel = raw("dynmap.home-label", "owner", owner, "attacker", esc(w.attackerName),
                                 "defender", esc(w.defenderName), "status", extra);
                         double px = x0 + CHUNK / 2.0;
                         double pz = z0 + CHUNK / 2.0;

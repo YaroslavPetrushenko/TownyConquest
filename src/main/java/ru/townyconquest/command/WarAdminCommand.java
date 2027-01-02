@@ -84,7 +84,11 @@ public final class WarAdminCommand implements TabExecutor {
                 need(args, 2, "/waradmin end <город> [cancel|finish]");
                 War w = wm().warOfTown(town(args[1]));
                 if (w == null) throw ConquestException.of("err.not-in-war");
-                boolean finish = args.length >= 3 && args[2].equalsIgnoreCase("finish");
+                String mode = args.length >= 3 ? args[2].toLowerCase(Locale.ROOT) : "cancel";
+                if (!mode.equals("cancel") && !mode.equals("finish")) {
+                    throw ConquestException.of("err.usage", "usage", "/waradmin end <город> [cancel|finish]");
+                }
+                boolean finish = mode.equals("finish");
                 wm().endWar(w, finish ? WarManager.EndReason.EXPIRED : WarManager.EndReason.ADMIN_CANCEL);
                 Msg.send(sender, "cmd.ok");
                 break;
@@ -163,7 +167,7 @@ public final class WarAdminCommand implements TabExecutor {
                 break;
             }
             case "decide": {
-                need(args, 3, "/waradmin decide <атакующий_город> <puppet|annex>");
+                need(args, 3, "/waradmin decide <город-победитель> <puppet|annex>");
                 Town att = town(args[1]);
                 PendingDecision found = null;
                 for (PendingDecision d : wm().allDecisions()) if (d.attacker.equals(att.getUUID())) { found = d; break; }
@@ -187,7 +191,7 @@ public final class WarAdminCommand implements TabExecutor {
     public List<String> onTabComplete(CommandSender sender, Command cmd, String alias, String[] args) {
         List<String> out = new ArrayList<>();
         if (!sender.hasPermission("townyconquest.admin")) return out;
-        if (args.length == 1) {
+        if (args.length <= 1) {
             for (String s : new String[]{"reload", "list", "start", "end", "skipprep", "immunity", "cooldown", "discord", "puppet", "decisions", "decide"}) out.add(s);
         } else {
             String sub = args[0].toLowerCase(Locale.ROOT);
@@ -201,7 +205,7 @@ public final class WarAdminCommand implements TabExecutor {
             if ((sub.equals("immunity") || sub.equals("cooldown")) && args.length == 3) out.add("clear");
             if (sub.equals("decide") && args.length == 3) { out.add("puppet"); out.add("annex"); }
         }
-        String last = args[args.length - 1].toLowerCase(Locale.ROOT);
+        String last = args.length == 0 ? "" : args[args.length - 1].toLowerCase(Locale.ROOT);
         return out.stream().filter(s -> s.toLowerCase(Locale.ROOT).startsWith(last)).sorted().collect(Collectors.toList());
     }
 }
