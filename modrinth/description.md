@@ -52,3 +52,7 @@ Territory wars for [Towny](https://modrinth.com/plugin/towny): a SiegeWar-style 
 ## Русское описание
 
 Войны за территории для Towny: захват чанков обеими сторонами, марионетки и аннексия, подготовка и бой, иммунитеты, поддержка Create, Dynmap и Discord. Работает на Paper и Purpur с Minecraft 1.21–1.21.11 и 26.1–26.4.1 (Java 21 для 1.21.x, Java 25 для 26.x). Все настройки в `config.yml`, тексты в `messages.yml`.
+
+## License
+
+Source-available proprietary license (**All Rights Reserved**). You may download and use official unmodified builds on your server; copying, modifying, republishing or redistributing the source or builds requires prior written permission from the copyright holder. See the `LICENSE` file in the source repository for details.
